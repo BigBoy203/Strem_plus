@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Strem+</title>
+<link rel="icon" href="/favicon.ico">
+<meta name="color-scheme" content="dark">
+<style>
+  /* The Strem+ panel (src/panel.js serves it; it opens on a left click on the tray icon). */
+  :root {
+    --bg: #111016; --card: #1b1a22; --card2: #23212c; --line: rgba(255,255,255,.07);
+    --text: #f1f0f6; --dim: rgba(241,240,246,.58); --faint: rgba(241,240,246,.36);
+    --accent: #7b5bf5; --accent2: #a78bfa; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+    --r: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden;
+    font: 14px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; user-select: none; }
+  body { display: flex; flex-direction: column; }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; }
+  .top { display: flex; align-items: center; gap: 10px; padding: 16px 18px 10px; }
+  .logo { width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(135deg, #8b6cff, #5b3fd9);
+    display: grid; place-items: center; box-shadow: 0 4px 14px rgba(123,91,245,.35); }
+  .logo svg { width: 14px; height: 14px; margin-left: 2px; fill: #fff; }
+  .brand { font-weight: 700; font-size: 17px; letter-spacing: .2px; }
+  .brand b { color: var(--accent2); }
+  .grow { flex: 1; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    background: var(--card2); color: var(--dim); white-space: nowrap; }
+  .chip i { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+  .chip.ok i { background: var(--ok); box-shadow: 0 0 8px var(--ok); } .chip.ok { color: #c9f7da; }
+  .chip.warn i { background: var(--warn); } .chip.warn { color: #fde7a8; }
+  .chip.busy i { background: var(--accent2); animation: pulse 1s ease-in-out infinite; } .chip.busy { color: #ddd3ff; }
+  @keyframes pulse { 50% { opacity: .25; transform: scale(.7); } }
+  .iconbtn { width: 30px; height: 30px; border-radius: 9px; background: transparent; color: var(--dim); display: grid; place-items: center; }
+  .iconbtn:hover { background: var(--card2); color: var(--text); }
+  .iconbtn.on { color: var(--accent2); }
+  .iconbtn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .chips { display: flex; gap: 6px; padding: 0 18px 12px; flex-wrap: wrap; }
+  main { flex: 1; overflow-y: auto; padding: 0 14px 14px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.15) transparent; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; margin-bottom: 10px; }
+  .h { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .h .t { font-size: 11.5px; font-weight: 700; letter-spacing: 1.1px; text-transform: uppercase; color: var(--faint); }
+  .h .s { margin-left: auto; font-size: 12.5px; color: var(--dim); }
+  .now { display: flex; gap: 12px; align-items: center; }
+  .poster { flex: none; width: 44px; height: 64px; border-radius: 8px; background: var(--card2) center/cover no-repeat; }
+  .now .poster { width: 56px; height: 82px; border-radius: 10px; box-shadow: 0 6px 16px rgba(0,0,0,.4); }
+  .main { flex: 1; min-width: 0; }
+  .title { font-weight: 650; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub { font-size: 12.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; margin-top: 6px;
+    background: rgba(123,91,245,.18); color: var(--accent2); }
+  .tag.pc { background: rgba(255,255,255,.08); color: var(--dim); }
+  .bar { height: 5px; border-radius: 3px; background: rgba(255,255,255,.09); overflow: hidden; margin-top: 8px; }
+  .bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width .8s ease; }
+  .bar.paused i { background: rgba(255,255,255,.35); }
+  .empty { color: var(--faint); font-size: 13px; padding: 4px 0; }
+  .dl { display: flex; gap: 11px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
+  .dl:first-of-type { border-top: 0; padding-top: 0; }
+  .dl .poster { width: 36px; height: 52px; border-radius: 7px; }
+  .stat { font-size: 12px; color: var(--dim); margin-top: 5px; display: flex; gap: 8px; }
+  .stat .r { margin-left: auto; color: var(--faint); }
+  .wait { display: flex; gap: 10px; align-items: center; padding: 6px 0; font-size: 13px; }
+  .wait .n { flex: none; width: 20px; height: 20px; border-radius: 6px; background: var(--card2); color: var(--faint); font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+  .wait .main .sub { margin: 0; }
+  .more { font-size: 12.5px; color: var(--faint); padding-top: 4px; }
+  .banner { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 12px; margin-bottom: 10px; font-size: 13px; font-weight: 600; }
+  .banner.warn { background: rgba(251,191,36,.12); color: #fde7a8; border: 1px solid rgba(251,191,36,.25); }
+  .banner.paused { background: rgba(255,255,255,.06); color: var(--text); border: 1px solid var(--line); }
+  .banner .grow { font-weight: 500; }
+  .pill { padding: 7px 14px; border-radius: 999px; background: rgba(255,255,255,.92); color: #000; font-weight: 700; font-size: 12.5px; }
+  .pill:hover { background: #fff; }
+  .pill.ghost { background: var(--card2); color: var(--text); }
+  .pill.ghost:hover { background: #2e2b3a; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .act { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); text-align: left; font-size: 13px; font-weight: 600; }
+  .act:hover { background: var(--card2); border-color: rgba(123,91,245,.35); }
+  .act svg { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--accent2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .act.wide { grid-column: 1 / -1; justify-content: center; background: linear-gradient(135deg, #7b5bf5, #6045d8); border: 0; }
+  .act.wide svg { stroke: #fff; }
+  .act.wide:hover { filter: brightness(1.1); }
+  .fin { display: flex; gap: 10px; align-items: center; padding: 6px 0; font-size: 13px; }
+  .fin .ok { color: var(--ok); font-weight: 700; }
+  .foot { text-align: center; font-size: 11.5px; color: var(--faint); padding: 2px 0 8px; }
+  .fade { animation: in .18s ease-out; }
+  @keyframes in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+  <div class="top">
+    <div class="logo"><svg viewBox="0 0 10 12"><path d="M0 0l10 6-10 6z"/></svg></div>
+    <div class="brand">Strem<b>+</b></div>
+    <span class="grow"></span>
+    <button class="iconbtn" id="pin" title="Keep this panel open when you click somewhere else"><svg viewBox="0 0 24 24"><path d="M12 17v5M9 3h6l-1 6 4 4H6l4-4z"/></svg></button>
+  </div>
+  <div class="chips" id="chips"></div>
+  <main id="main"><div class="card empty">Loading…</div></main>
+
+<script>
+"use strict";
+const T = "__TOKEN__";
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const bytes = (b) => { if (!b) return "0 B"; const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return b.toFixed(i >= 3 ? 2 : i ? 1 : 0) + " " + u[i]; };
+const dur = (s) => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h}h ${m}m` : m ? `${m}m` : `${s}s`; };
+const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "just now" : m < 60 ? `${m}m ago` : `${Math.round(m / 60)}h ago`; };
+const poster = (id) => (/^tt\d+$/.test(id || "") ? `https://images.metahub.space/poster/small/${id}/img` : "");
+const ICON = {
+  play: '<path d="M6 4l14 8-14 8z"/>', queue: '<path d="M4 6h16M4 12h16M4 18h10"/>', folder: '<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>',
+  pause: '<path d="M9 5v14M15 5v14"/>', resume: '<path d="M7 5l12 7-12 7z"/>', restart: '<path d="M20 12a8 8 0 11-2.3-5.6M20 4v5h-5"/>', swap: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>', power: '<path d="M12 3v8M6.3 6.3a8 8 0 1011.4 0"/>', log: '<path d="M7 4h7l4 4v12H7zM14 4v4h4M10 13h5M10 17h5"/>',
+};
+const svg = (k) => `<svg viewBox="0 0 24 24">${ICON[k]}</svg>`;
+
+// Close when you click somewhere else, like a flyout (unless pinned). A newer panel closes older ones.
+let pinned = localStorage.getItem("pin") === "1";
+const pinBtn = $("#pin");
+const showPin = () => pinBtn.classList.toggle("on", pinned);
+showPin();
+pinBtn.onclick = () => { pinned = !pinned; localStorage.setItem("pin", pinned ? "1" : "0"); showPin(); };
+const closeMe = () => { navigator.sendBeacon(`/api/closed?t=${T}`); window.close(); };
+window.addEventListener("blur", () => { if (!pinned) setTimeout(() => { if (!document.hasFocus()) closeMe(); }, 120); });
+window.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMe(); });
+const bc = new BroadcastChannel("strem-plus-panel");
+const me = Math.random();
+bc.postMessage({ open: me });
+bc.onmessage = (e) => { if (e.data?.open && e.data.open !== me) window.close(); };
+
+async function act(a, el) {
+  if (el) { el.disabled = true; el.style.opacity = .6; }
+  try { await fetch(`/api/action?t=${T}&a=${a}`, { method: "POST" }); } catch (_) {}
+  setTimeout(load, 400);
+  if (el) setTimeout(() => { el.disabled = false; el.style.opacity = ""; }, 800);
+}
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-a]"); if (b) act(b.dataset.a, b); });
+
+function render(s) {
+  const chips = [];
+  if (!s.helper) chips.push(`<span class="chip warn"><i></i>${s.helperStarting ? "Starting the downloads helper…" : "Downloads helper not running"}</span>`);
+  else {
+    if (s.vpnPhase) chips.push(`<span class="chip busy"><i></i>VPN ${esc(s.vpnDoing || s.vpnPhase)}…</span>`);
+    else if (s.requireVpn) chips.push(`<span class="chip ${s.vpn ? "ok" : "warn"}"><i></i>VPN ${s.vpn ? "connected" : "off"}</span>`);
+    if (s.remote?.enabled) chips.push(`<span class="chip ${s.remote.ok ? "ok" : "warn"}"><i></i>TV add-on ${s.remote.ok ? "connected" : "not reached"}</span>`);
+    chips.push(`<span class="chip"><i></i>${s.readyCount} ready to watch</span>`);
+  }
+  $("#chips").innerHTML = chips.join("");
+
+  let h = "";
+  // Banners: paused, or downloads blocked by the VPN.
+  const doing = { connecting: "Connecting the VPN… downloads start once it's up", disconnecting: "Downloads are done: disconnecting the VPN…",
+    switching: `Finding a new ${esc(s.vpnApp)} server… downloads pick up again in a moment`, "turning-off": `Turning ${esc(s.vpnApp)} off…` }[s.vpnPhase];
+  if (s.paused) h += `<div class="banner paused">⏸<span class="grow">${s.vpnOffByPause && !s.vpn ? `Downloads are paused and ${esc(s.vpnApp)} is off` : "Downloads are paused"}</span><button class="pill" data-a="resume">Resume</button></div>`;
+  else if (doing) h += `<div class="banner paused">⟳<span class="grow">${doing}</span></div>`;
+  else if (s.helper && s.requireVpn && !s.vpn && s.waitingCount) h += `<div class="banner warn">!<span class="grow">Torrent downloads wait until the VPN is on</span></div>`;
+
+  // Now playing (this PC or the TV), from the Discord status.
+  const n = s.now || {};
+  if (n.where === "pc" || n.where === "tv") {
+    const nowSec = Date.now() / 1000;
+    const pct = n.startSec && n.endSec ? Math.min(100, Math.max(0, ((nowSec - n.startSec) / (n.endSec - n.startSec)) * 100)) : null;
+    const paused = /pause/i.test(n.small || "");
+    h += `<div class="card fade"><div class="h"><span class="t">Now playing</span><span class="s">${n.where === "tv" ? "📺 On the TV" : "💻 On this PC"}</span></div>
+      <div class="now"><div class="poster" style="background-image:url('${esc(n.poster || "")}')"></div><div class="main">
+      <div class="title">${esc(n.title || "")}</div><div class="sub">${esc(n.state || "")}</div>
+      ${paused ? `<span class="tag pc">Paused</span>` : ""}
+      ${pct != null ? `<div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div><div class="stat"><span>${dur(nowSec - n.startSec)}</span><span class="r">${dur(n.endSec - nowSec)} left</span></div>` : ""}</div></div></div>`;
+  }
+
+  // Downloads.
+  if (s.helper) {
+    const run = s.running || [], wait = s.waiting || [];
+    const sum = run.length ? `${run.length} downloading · ${bytes(s.speed)}/s${s.speed && s.left ? ` · ${dur(s.left / s.speed)} left` : ""}` : s.waitingCount ? `${s.waitingCount} waiting` : "";
+    h += `<div class="card"><div class="h"><span class="t">Downloads</span><span class="s">${sum}</span>
+      ${run.length || s.waitingCount ? `<button class="iconbtn" data-a="${s.paused ? "resume" : "pause"}" title="${s.paused ? "Resume" : "Pause"} all downloads">${svg(s.paused ? "resume" : "pause")}</button>` : ""}</div>`;
+    if (!run.length && !s.waitingCount) h += `<div class="empty">Nothing downloading. Use the download buttons in Stremio${s.tvAddon ? ", or “⬇ Send to PC” on your TV" : ""}.</div>`;
+    for (const it of run) {
+      const pct = it.size ? (it.done / it.size) * 100 : 0, left = it.speed > 0 ? (it.size - it.done) / it.speed : null;
+      h += `<div class="dl"><div class="poster" style="background-image:url('${poster(it.metaId)}')"></div><div class="main">
+        <div class="title">${esc(it.title)}</div>
+        <div class="bar${s.paused ? " paused" : ""}"><i style="width:${pct.toFixed(1)}%"></i></div>
+        <div class="stat"><span>${Math.floor(pct)}% · ${bytes(it.speed)}/s</span><span class="r">${left != null ? dur(left) + " left" : bytes(it.size)}</span></div></div></div>`;
+    }
+    if (wait.length) {
+      h += `<div class="h" style="margin:12px 0 4px"><span class="t">Up next</span></div>`;
+      h += wait.map((it, i) => `<div class="wait"><span class="n">${i + 1}</span><div class="main"><div class="title" style="font-size:13px;font-weight:600">${esc(it.title)}</div>
+        ${it.error ? `<div class="sub">${esc(it.error.replace(/\s*\(.*\)$/, ""))}</div>` : ""}</div>${it.remote ? `<span class="chip" title="Sent from your TV">📺</span>` : ""}</div>`).join("");
+      if (s.waitingCount > wait.length) h += `<div class="more">+ ${s.waitingCount - wait.length} more in the queue</div>`;
+    }
+    h += `</div>`;
+    if (s.finished?.length) {
+      h += `<div class="card"><div class="h"><span class="t">Just finished</span></div>` + s.finished.map((it) => `<div class="fin"><span class="ok">✓</span>
+        <div class="main"><div class="title" style="font-size:13px;font-weight:600">${esc(it.title)}</div></div><span class="sub" style="margin:0">${ago(it.finishedAt)}</span></div>`).join("") + `</div>`;
+    }
+  }
+
+  // Actions.
+  h += `<div class="grid">
+    <button class="act wide" data-a="openStremio">${svg("play")}Open Stremio</button>
+    <button class="act" data-a="openStreams">${svg("queue")}Download queue</button>
+    <button class="act" data-a="openFolder">${svg("folder")}Download folder</button>
+    <button class="act" data-a="restartHelper">${svg("restart")}Restart helper</button>
+    <button class="act" data-a="helperLog">${svg("log")}Helper log</button>
+    ${s.vpnAuto && s.vpn && !s.vpnPhase ? `<button class="act" data-a="newServer" title="Reconnect to a different server (downloads stuck on a stale one)">${svg("swap")}New VPN server</button>
+    <button class="act" data-a="pauseOff" title="Pause downloads and turn ${esc(s.vpnApp)} off; Resume turns it back on">${svg("power")}${s.paused ? "Turn VPN off" : "Pause + VPN off"}</button>` : ""}</div>
+    <div class="foot">${s.helper ? `${bytes(s.free)} free in ${esc(s.folder || "")}` : ""}</div>`;
+
+  const main = $("#main"), keep = main.scrollTop;
+  main.innerHTML = h;
+  main.scrollTop = keep;
+}
+
+let failing = 0;
+async function load() {
+  try {
+    const r = await fetch(`/api/state?t=${T}`, { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    failing = 0;
+    render(await r.json());
+  } catch (_) {
+    if (++failing === 3) $("#main").innerHTML = `<div class="card empty">Strem+ isn't answering. It may have been closed: it starts again at your next sign-in, or run scripts\\start-hidden.vbs.</div>`;
+  }
+}
+window.focus();
+load();
+setInterval(load, 2000);
+</script>
+</body>
+</html>

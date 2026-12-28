@@ -1,0 +1,13 @@
+# Safety net: SETUP.cmd -Backup already skips these, but never commit them.
+# auth.json = your Stremio login key.
+auth.json
+*.log
+downloads.json
+downloads.json.tmp
+downloads.json.bak
+downloads.json.broken-*
+vpn-owned.flag
+node_modules/
+handoff.flag
+.panel-profile/
+vpn-status.json
